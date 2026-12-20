@@ -6,9 +6,11 @@ readme = "README.md"
 authors = [
     { name = "alexander-drabik", email = "alexander.drabik@o2.pl" }
 ]
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
     "lyricsgenius>=3.19.0",
+    "tiktoken>=0.14.0",
+    "tokenizers==0.23.3",
     "torch>=2.16.0",
 ]
 
@@ -17,6 +19,7 @@ dependencies = [
 [project.scripts]
 main = "polish_rap_ai:main"
 download-lyrics = "polish_rap_ai.download_lyrics:main"
+prepare = "polish_rap_ai.prepare_training_data:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
