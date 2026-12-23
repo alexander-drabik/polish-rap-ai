@@ -9,12 +9,15 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "lyricsgenius>=3.19.0",
+    "polars>=2.2.0",
     "tiktoken>=0.14.0",
     "tokenizers==0.23.3",
     "torch>=2.16.0",
 ]
 
 [tool.pyrefly]
+    python-interpreter-path = ".devenv/state/venv/bin/python"
+
 
 [project.scripts]
 main = "polish_rap_ai:main"

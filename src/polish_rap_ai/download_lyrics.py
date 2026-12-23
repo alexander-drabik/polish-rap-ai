@@ -1,7 +1,32 @@
-import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import lyricsgenius
+from lyricsgenius import Genius
 
+
+def fetch_artist_list(path: Path) -> list[str]:
+    return path.read_text().splitlines()
+
+def download_artist_data(genius: Genius, artist_name: str) -> bool:
+    filename = f"data/lyrics/{artist_name.replace(' ', '_')}.json"
+    if Path(filename).exists():
+        print(f"Skipping {artist_name} - already exists")
+        return False
+
+    print(f"Artist Search: {artist_name}")
+    artist = genius.search_artist(
+        artist_name, max_songs=None, include_features=False, sort="popularity"
+    )
+    if not artist:
+        print(f"Could not find: {artist_name}")
+        return False
+
+    print(f"Artist Found: {artist.name}")
+    print(f"Found: {len(artist.songs)} songs")
+
+    artist.to_json(filename)
+    return True
 
 def main():
     with open("data/token.txt", "r") as f:
@@ -9,36 +34,9 @@ def main():
 
     genius = lyricsgenius.Genius(token)
 
-    genius.remove_section_headers = True
     genius.timeout = 20
     genius.retries = 5
 
-    for artist_name in sys.argv[1:]:
-        filename = f"data/lyrics/Teksty_{artist_name.replace(' ', '_')}.txt"
-
-        print(f"Artist Search: {artist_name}")
-
-        artist = genius.search_artist(
-            artist_name, max_songs=None, include_features=False, sort="popularity"
-        )
-
-        if artist:
-            print(f"Artist Found: {artist.name}")
-            print(f"Found: {len(artist.songs)} songs")
-
-            with open(filename, "w", encoding="utf-8") as f:
-                for i, song in enumerate(artist.songs):
-                    if song and song.lyrics:
-                        print(song.primary_artist)
-                        print(f"\t> Saving [{i + 1}/{len(artist.songs)}]: {song.title}")
-
-                        f.write(f"--- {song.title} ---\n\n")
-                        f.write(song.lyrics)
-                        f.write("\n\n" + "=" * 40 + "\n\n")
-                    else:
-                        print(f"\t> Skipping (no lyrics): {song.title}")
-
-            print(f"\n Saved {artist_name} lyrics to file: {filename}")
-
-        else:
-            print(f"Could not find: {artist_name}")
+    artist_names = fetch_artist_list(Path("data/artist_list.txt"))
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        executor.map(lambda artist_name: download_artist_data(genius, artist_name), artist_names)
