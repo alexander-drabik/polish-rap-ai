@@ -3,6 +3,7 @@ from pathlib import Path
 
 import lyricsgenius
 from lyricsgenius import Genius
+from requests import HTTPError
 
 
 def fetch_artist_list(path: Path) -> list[str]:
@@ -15,17 +16,20 @@ def download_artist_data(genius: Genius, artist_name: str) -> bool:
         return False
 
     print(f"Artist Search: {artist_name}")
-    artist = genius.search_artist(
-        artist_name, max_songs=None, include_features=False, sort="popularity"
-    )
-    if not artist:
-        print(f"Could not find: {artist_name}")
-        return False
+    try:
+        artist = genius.search_artist(
+            artist_name, max_songs=None, include_features=False, sort="popularity"
+        )
+        if not artist:
+            print(f"Could not find: {artist_name}")
+            return False
 
-    print(f"Artist Found: {artist.name}")
-    print(f"Found: {len(artist.songs)} songs")
+        print(f"Artist Found: {artist.name}")
+        print(f"Found: {len(artist.songs)} songs")
 
-    artist.to_json(filename)
+        artist.to_json(filename)
+    except HTTPError as e:
+        print(e)
     return True
 
 def main():
