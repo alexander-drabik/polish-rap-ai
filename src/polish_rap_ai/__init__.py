@@ -22,6 +22,24 @@ class RapDataset(Dataset):
             torch.tensor(self.target_ids[index], dtype=torch.long)
         )
 
+class Attention(torch.nn.Module):
+    def __init__(self, embedding_dim: int, attention_dim: int, dropout: int):
+        super().__init__()
+        self.attention_dim = attention_dim
+
+        self.w_query = torch.nn.Linear(embedding_dim, attention_dim)
+        self.w_key = torch.nn.Linear(embedding_dim, attention_dim)
+        self.w_value = torch.nn.Linear(embedding_dim, attention_dim)
+        self.dropout = torch.nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        scores = (self.w_query(x) @ self.w_key(x).transpose(-2, -1)) / (self.attention_dim**0.5)
+        mask = torch.triu(torch.ones(x.shape[-2], x.shape[-2], device=x.device, dtype=torch.bool), diagonal=1)
+        masked = scores.masked_fill(mask.bool(), -torch.inf)
+        weights = self.dropout(torch.softmax(masked, -1))
+        context_vec = weights @ self.w_value(x) 
+        return context_vec       
+
 class Model(torch.nn.Module):
     def __init__(self, vocab_size: int, embedding_dim: int, context_length: int):
         super().__init__()
@@ -55,5 +73,5 @@ def main() -> None:
     )
 
     for inputs, targets in data_loader:
-        model(inputs[0])
+        model(inputs)
         break
