@@ -166,7 +166,7 @@ def main() -> None:
         )
     )
 
-    full_text = (songs_cleaned
+    full_text: str = (songs_cleaned
         .select(
             (pl.lit("<|bos|>\n<|title|> ") + pl.col("title") + pl.lit("\n") + pl.col("lyrics") + pl.lit("\n<|eos|>"))
             .drop_nulls()
@@ -178,4 +178,4 @@ def main() -> None:
     with open(f"{PROCESSED_PATH}/dataset.txt", mode="w") as f:
         f.write(full_text)
 
-    train_bpe(iter(full_text), Path(f"{PROCESSED_PATH}/tokenizer.json"))
+    train_bpe(iter(full_text.splitlines()), Path(f"{PROCESSED_PATH}/tokenizer.json"))
