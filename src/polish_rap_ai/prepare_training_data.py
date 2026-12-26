@@ -158,7 +158,8 @@ def main() -> None:
     # Clean dataset
     songs_cleaned = (songs_df
         .filter(pl.col('language') == 'pl')
-        .filter(pl.col('pageviews') > 500)
+        #.filter(pl.col('pageviews') > 500)
+        .filter(pl.col('lyrics').str.len_chars() > 100)
         .with_columns(
             pl.col('lyrics')
             .map_elements(replace_section_tags, return_dtype=pl.String)
