@@ -186,7 +186,6 @@ def main() -> None:
         data_text = f.read()
 
     model = Model(tokenizer.get_vocab_size(), 256, 256, 4, 4, 0.2).to(device)
-    model.eval()
 
     data_text_lines = data_text.splitlines()
     train_ratio = 0.9
@@ -208,10 +207,25 @@ def main() -> None:
         shuffle=True, 
         drop_last=True
     )
-    with torch.no_grad():
-        print(time() - start_time)
-        train_loss = calc_loss_data_loader(data_loader_train, model, device, 80)
-        print(time() - start_time)
-        val_loss = calc_loss_data_loader(data_loader_val, model, device, 80)
-        print(train_loss, val_loss)
+
+    optimizer = torch.optim.AdamW(model.parameters(), weight_decay=0.1)
+    current_step = 0
+    for epoch in range(50):
+        model.train()
+        for input_batch, target_batch in data_loader_train:
+            optimizer.zero_grad()
+            loss = calc_loss(input_batch=input_batch, target_batch=target_batch, model=model, device=device)
+            print(f"{current_step}: {loss}")
+            loss.backward()
+            optimizer.step()
+            
+            current_step+=1
+            if current_step%100 == 0:
+                model.eval()
+                with torch.no_grad():
+                    train_loss = calc_loss_data_loader(data_loader_train, model, device, 20)
+                    val_loss = calc_loss_data_loader(data_loader_val, model, device, 20)
+                    print(f"epoch: {epoch} & step: {current_step}\ntraining loss:\t{train_loss}\nval loss:\t{val_loss}")
+        torch.save(model, f"data/model_{epoch}.pt")
+
 
