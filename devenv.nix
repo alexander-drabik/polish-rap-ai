@@ -21,4 +21,8 @@
     ];
   };
 
+  enterShell = ''
+    	export LD_LIBRARY_PATH="/run/opengl-driver/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  '';
+
 }

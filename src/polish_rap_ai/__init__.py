@@ -1,3 +1,5 @@
+from time import time
+
 import torch
 from tokenizers import Tokenizer
 from torch.utils.data import Dataset
@@ -9,7 +11,17 @@ class RapDataset(Dataset):
         self.input_ids = []
         self.target_ids = []
 
-        encoded = tokenizer.encode(text).ids
+        lines = text.splitlines()
+        chunk_size = 2000
+        chunks = [
+            "\n".join(lines[i : i + chunk_size]) + ("\n" if i + chunk_size < len(lines) else "")
+            for i in range(0, len(lines), chunk_size)
+        ]
+        encoded = [
+            token_id
+            for encoding in tokenizer.encode_batch(chunks)
+            for token_id in encoding.ids
+        ]
         for i in range(0, len(encoded)-max_length, stride):
             self.input_ids.append(encoded[i : i+max_length])
             self.target_ids.append(encoded[i+1 : i+max_length+1])
@@ -115,7 +127,7 @@ class TransformerBlock(torch.nn.Module):
         return x
 
 class Model(torch.nn.Module):
-    def __init__(self, vocab_size: int, embedding_dim: int, context_length: int, attention_heads: int, dropout: float):
+    def __init__(self, vocab_size: int, embedding_dim: int, context_length: int, attention_heads: int, depth: int, dropout: float):
         super().__init__()
         self.token_embedding_layer = torch.nn.Embedding(vocab_size, embedding_dim)
         self.pos_embedding_layer = torch.nn.Embedding(context_length, embedding_dim)
@@ -123,7 +135,7 @@ class Model(torch.nn.Module):
 
         self.transformer_blocks = torch.nn.Sequential(
             *[TransformerBlock(embedding_dim, context_length, dropout, attention_heads) 
-            for _ in range(12)]
+            for _ in range(depth)]
         )
         self.layer_norm = torch.nn.LayerNorm(embedding_dim)
         self.output_layer = torch.nn.Linear(embedding_dim, vocab_size)
@@ -132,7 +144,7 @@ class Model(torch.nn.Module):
         seq_len = input_tokens.shape[-1]
 
         token_embeddings = self.token_embedding_layer(input_tokens)
-        pos_embeddings = self.pos_embedding_layer(torch.arange(seq_len))
+        pos_embeddings = self.pos_embedding_layer(torch.arange(seq_len, device=input_tokens.device))
         input_embeddings = token_embeddings + pos_embeddings
         input_embeddings = self.dropout(input_embeddings)
 
@@ -140,26 +152,66 @@ class Model(torch.nn.Module):
         x = self.layer_norm(x)
 
         logits = self.output_layer(x)
-        print(logits.shape)
         return logits
 
+def calc_loss(input_batch: torch.Tensor, target_batch: torch.Tensor, model: Model, device: torch.device):
+    input_batch = input_batch.to(device)
+    target_batch = target_batch.to(device) # [batch_size, context_length]
+
+    with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+        logits = model(input_batch) # [batch_size, context_length, vocab_size]
+        loss = torch.nn.functional.cross_entropy(logits.flatten(0, 1), target_batch.flatten())
+    return loss
+
+def calc_loss_data_loader(data_loader: DataLoader, model: Model, device: torch.device, num_batches: int | None):
+    total_loss: float = 0
+    if not num_batches:
+        num_batches = len(data_loader)
+
+    for i, (input_batch, target_batch) in enumerate(data_loader):
+        if  i > num_batches:
+            break
+        loss = calc_loss(input_batch, target_batch, model, device)
+        total_loss += loss.item()
+
+    return total_loss / num_batches
 
 def main() -> None:
+    device = torch.device("cuda")
+    start_time = time()
+
     tokenizer = Tokenizer.from_file("data/processed/tokenizer.json")
     data_text = ""
     with open("data/processed/dataset.txt") as f:
         data_text = f.read()
 
-    model = Model(tokenizer.get_vocab_size(), 256, 1024, 4, 0.2)
+    model = Model(tokenizer.get_vocab_size(), 256, 256, 4, 4, 0.2).to(device)
+    model.eval()
 
-    dataset = RapDataset(data_text, tokenizer, 1024, 128)
-    data_loader = DataLoader(
-        dataset, 
-        batch_size=5, 
+    data_text_lines = data_text.splitlines()
+    train_ratio = 0.9
+    split_index = int(len(data_text_lines)*train_ratio)
+    data_text_train = "\n".join(data_text_lines[:split_index])
+    data_text_val = "\n".join(data_text_lines[split_index:])
+
+    dataset_train = RapDataset(data_text_train, tokenizer, 256, 128)
+    dataset_val = RapDataset(data_text_val, tokenizer, 256, 128)
+    data_loader_train = DataLoader(
+        dataset_train, 
+        batch_size=80, 
         shuffle=True, 
         drop_last=True
     )
+    data_loader_val = DataLoader(
+        dataset_val, 
+        batch_size=80, 
+        shuffle=True, 
+        drop_last=True
+    )
+    with torch.no_grad():
+        print(time() - start_time)
+        train_loss = calc_loss_data_loader(data_loader_train, model, device, 80)
+        print(time() - start_time)
+        val_loss = calc_loss_data_loader(data_loader_val, model, device, 80)
+        print(train_loss, val_loss)
 
-    for inputs, targets in data_loader:
-        model(inputs)
-        break
