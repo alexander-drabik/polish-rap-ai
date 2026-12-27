@@ -4,7 +4,7 @@ from tokenizers import Tokenizer
 from torch.utils.data import Dataset
 from torch.utils.data.dataloader import DataLoader
 
-from .model import Model
+from .model import Attention, FeedForward, Model, TransformerBlock
 
 
 class RapDataset(Dataset):

@@ -1,8 +1,9 @@
 import configparser
+
 import torch
 from tokenizers import Tokenizer
 
-from . import Model
+from .model import Model
 
 
 def main():
