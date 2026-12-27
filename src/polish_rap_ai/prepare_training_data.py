@@ -1,3 +1,4 @@
+import configparser
 import json
 import re
 from collections.abc import Iterator
@@ -16,7 +17,6 @@ from tokenizers import (
 
 LYRICS_PATH = "data/lyrics"
 PROCESSED_PATH = "data/processed"
-VOCAB_SIZE = 8192
 
 TAG_MAP = {
     "refren": "<|chorus|>",
@@ -107,7 +107,7 @@ def read_data(path: Path) -> pl.DataFrame:
 def train_bpe(
     corpus: Iterator[str],
     output_path: Path,
-    vocab_size: int = 8192,
+    vocab_size: int,
     min_frequency: int = 2,
 ) -> Tokenizer:
     tokenizer = Tokenizer(models.BPE())
@@ -179,4 +179,12 @@ def main() -> None:
     with open(f"{PROCESSED_PATH}/dataset.txt", mode="w") as f:
         f.write(full_text)
 
-    train_bpe(iter(full_text.splitlines()), Path(f"{PROCESSED_PATH}/tokenizer.json"))
+    conf = configparser.ConfigParser()
+    conf.read("data/config.ini")
+    vocab_size = conf.getint("Tokenizer", "vocab_size")
+
+    train_bpe(
+        iter(full_text.splitlines()),
+        Path(f"{PROCESSED_PATH}/tokenizer.json"),
+        vocab_size=vocab_size,
+    )

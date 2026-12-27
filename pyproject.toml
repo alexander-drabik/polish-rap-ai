@@ -24,6 +24,7 @@ dependencies = [
 main = "polish_rap_ai:main"
 download-lyrics = "polish_rap_ai.download_lyrics:main"
 prepare = "polish_rap_ai.prepare_training_data:main"
+chat = "polish_rap_ai.chat:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
